@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>画像形式変換｜孫の手</title>
+<style>
+  :root{
+    --bg:#101418; --panel:#1a2129; --panel2:#202a35; --line:rgba(255,255,255,.08);
+    --text:#e8eef2; --muted:#8fa3af; --accent:#c8a35a; --accent2:#7fc4a0;
+    --danger:#e8674f;
+    --jp:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Yu Gothic",-apple-system,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:var(--jp);background:var(--bg);color:var(--text);line-height:1.6;min-height:100vh}
+  .wrap{max-width:1000px;margin:0 auto;padding:28px 18px 70px}
+
+  header h1{font-size:clamp(21px,4vw,29px);font-weight:900}
+  header h1 span{color:var(--accent)}
+  header p{color:var(--muted);font-size:13px;margin-top:2px}
+  .safe{margin-top:12px;background:rgba(127,196,160,.09);border:1px solid rgba(127,196,160,.25);
+    border-radius:11px;padding:10px 14px;font-size:12.5px;color:var(--accent2)}
+
+  /* ===== ドロップゾーン ===== */
+  .drop{margin-top:20px;border:2px dashed rgba(255,255,255,.16);border-radius:16px;
+    padding:38px 20px;text-align:center;cursor:pointer;transition:.18s;background:var(--panel)}
+  .drop:hover,.drop.over{border-color:var(--accent);background:var(--panel2)}
+  .drop .ic{font-size:38px;line-height:1}
+  .drop .t{font-weight:900;font-size:16px;margin-top:8px}
+  .drop .s{color:var(--muted);font-size:12.5px;margin-top:4px}
+
+  /* ===== 設定 ===== */
+  .opts{margin-top:18px;background:var(--panel);border:1px solid var(--line);
+    border-radius:14px;padding:16px 18px;display:none}
+  .opts.show{display:block}
+  .opt{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:9px 0}
+  .opt + .opt{border-top:1px solid var(--line)}
+  .opt > .k{font-weight:800;font-size:13.5px;min-width:104px}
+  .seg{display:flex;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px}
+  .seg button{border:none;background:transparent;color:var(--text);font-family:var(--jp);
+    font-weight:800;font-size:13px;padding:7px 15px;border-radius:7px;cursor:pointer;transition:.15s}
+  .seg button:hover{background:rgba(255,255,255,.05)}
+  .seg button.sel{background:var(--accent);color:#20180a}
+  .seg button:disabled{opacity:.35;cursor:not-allowed}
+  input[type=range]{flex:1;min-width:150px;max-width:260px;accent-color:var(--accent)}
+  .val{font-variant-numeric:tabular-nums;font-weight:800;font-size:13px;min-width:44px;color:var(--accent2)}
+  .note{font-size:11.5px;color:var(--muted)}
+
+  /* ===== 一覧 ===== */
+  .bar{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-top:18px}
+  button.act{font-family:var(--jp);font-weight:800;font-size:14px;padding:11px 20px;border-radius:11px;
+    border:1px solid var(--line);background:var(--panel2);color:var(--text);cursor:pointer;transition:.15s}
+  button.act:hover{border-color:var(--accent);transform:translateY(-1px)}
+  button.act.primary{background:var(--accent);color:#20180a;border-color:transparent}
+  button.act.primary:hover{filter:brightness(1.08)}
+  button.act:disabled{opacity:.4;cursor:not-allowed;transform:none;border-color:var(--line)}
+  button.act.danger:hover{border-color:var(--danger);color:var(--danger)}
+  .count{color:var(--muted);font-size:12.5px;margin-left:auto}
+
+  .list{margin-top:14px;display:flex;flex-direction:column;gap:8px}
+  .item{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    padding:10px 12px;display:flex;align-items:center;gap:12px}
+  .item .th{width:52px;height:52px;border-radius:8px;flex:none;object-fit:cover;
+    background:var(--panel2);border:1px solid var(--line)}
+  .item .meta{flex:1;min-width:0}
+  .item .nm{font-weight:800;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .item .dt{font-size:11.5px;color:var(--muted);margin-top:1px;font-variant-numeric:tabular-nums}
+  .item .dt .ok{color:var(--accent2);font-weight:800}
+  .item .dt .down{color:var(--accent2)}
+  .item .dt .up{color:var(--danger)}
+  .item .dt .err{color:var(--danger);font-weight:800}
+  .item .st{font-size:12px;font-weight:800;color:var(--muted);flex:none}
+  .item button.dl{font-family:var(--jp);font-weight:800;font-size:12px;padding:7px 12px;
+    border-radius:9px;border:1px solid var(--line);background:var(--panel2);
+    color:var(--accent2);cursor:pointer;flex:none}
+  .item button.dl:hover{border-color:var(--accent2)}
+  .item button.rm{background:none;border:none;color:var(--muted);cursor:pointer;
+    font-size:17px;padding:2px 4px;flex:none;line-height:1}
+  .item button.rm:hover{color:var(--danger)}
+  .item.busy{border-color:var(--accent)}
+  .item.err{border-color:rgba(232,103,79,.4)}
+
+  .prog{margin-top:14px;height:6px;background:var(--panel2);border-radius:999px;overflow:hidden;display:none}
+  .prog.show{display:block}
+  .prog i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+
+  footer{margin-top:44px;border-top:1px solid var(--line);padding-top:16px;
+    color:var(--muted);font-size:12px;text-align:center}
+  footer a{color:var(--accent2);text-decoration:none}
+  footer a:hover{text-decoration:underline}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🔄 画像<span>形式変換</span></h1>
+    <p>iPhoneのHEIC・WebP・PNG・JPEG を相互変換。まとめて処理できます</p>
+    <div class="safe">🔒 変換はすべてこの端末の中で行われます。画像がどこかに送信されることはありません。<b>位置情報などのExifも変換時に消えます。</b></div>
+  </header>
+
+  <div class="drop" id="drop">
+    <div class="ic">🖼️</div>
+    <div class="t">ここに画像をドラッグ＆ドロップ</div>
+    <div class="s">またはクリックして選択　／　HEIC・HEIF・JPEG・PNG・WebP・GIF・BMP・AVIF に対応</div>
+    <input type="file" id="file" accept="image/*,.heic,.heif,.HEIC,.HEIF" multiple hidden>
+  </div>
+
+  <div class="opts" id="opts">
+    <div class="opt">
+      <span class="k">変換先</span>
+      <div class="seg" id="seg-fmt">
+        <button data-fmt="image/jpeg" class="sel">JPEG</button>
+        <button data-fmt="image/png">PNG</button>
+        <button data-fmt="image/webp">WebP</button>
+      </div>
+      <span class="note" id="fmt-note">写真向き。ファイルが小さく、どこでも開けます</span>
+    </div>
+
+    <div class="opt" id="opt-q">
+      <span class="k">画質</span>
+      <input type="range" id="q" min="40" max="100" step="1" value="88">
+      <span class="val" id="q-val">88</span>
+      <span class="note">下げるほど軽くなります（85前後が目安）</span>
+    </div>
+
+    <div class="opt">
+      <span class="k">長辺の上限</span>
+      <div class="seg" id="seg-size">
+        <button data-max="0" class="sel">元のまま</button>
+        <button data-max="2000">2000px</button>
+        <button data-max="1600">1600px</button>
+        <button data-max="1200">1200px</button>
+        <button data-max="800">800px</button>
+      </div>
+      <span class="note">大きい写真を縮小して軽くします</span>
+    </div>
+  </div>
+
+  <div class="bar" id="bar" style="display:none">
+    <button class="act primary" id="btn-run">変換する</button>
+    <button class="act" id="btn-zip" disabled>ZIPでまとめて保存</button>
+    <button class="act danger" id="btn-clear">すべてクリア</button>
+    <span class="count" id="count"></span>
+  </div>
+
+  <div class="prog" id="prog"><i id="prog-i"></i></div>
+  <div class="list" id="list"></div>
+
+  <footer>
+    <a href="https://choppermoon1623-tech.github.io/magonote/">← 孫の手にもどる</a>
+  </footer>
+</div>
+
+<script src="vendor/heic2any.min.js"></script>
+<script src="vendor/jszip.min.js"></script>
+<script>
+(function(){
+'use strict';
+
+const $ = id => document.getElementById(id);
+const items = [];           // {id,file,name,bitmap?,blob?,outName,status,err,thumb}
+let seq = 0;
+let fmt = 'image/jpeg';
+let quality = 0.88;
+let maxEdge = 0;
+let working = false;
+
+const EXT = {'image/jpeg':'jpg','image/png':'png','image/webp':'webp'};
+const NOTE = {
+  'image/jpeg':'写真向き。ファイルが小さく、どこでも開けます',
+  'image/png' :'透過を保てます。図やスクショ向き（容量は大きめ）',
+  'image/webp':'いちばん軽い。最近のブラウザ・ソフトなら開けます'
+};
+
+// ===== WebP書き出しの対応判定 =====
+const webpOK = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 1;
+  return c.toDataURL('image/webp').indexOf('data:image/webp') === 0;
+})();
+if(!webpOK){
+  const b = document.querySelector('[data-fmt="image/webp"]');
+  b.disabled = true; b.title = 'このブラウザはWebPの書き出しに対応していません';
+}
+
+// ===== ユーティリティ =====
+const fmtSize = n => n < 1024 ? n + ' B'
+  : n < 1048576 ? (n/1024).toFixed(1) + ' KB'
+  : (n/1048576).toFixed(2) + ' MB';
+
+function baseName(name){
+  const i = name.lastIndexOf('.');
+  return i > 0 ? name.slice(0, i) : name;
+}
+
+// HEIC判定：拡張子とMIMEに加え、ftypボックスのブランドも見る
+const HEIC_BRANDS = ['heic','heix','hevc','heim','heis','hevm','hevs','mif1','msf1','heif'];
+async function isHeic(file){
+  if(/\.(heic|heif)$/i.test(file.name)) return true;
+  if(/^image\/(heic|heif)/i.test(file.type)) return true;
+  try{
+    const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+    const tag = String.fromCharCode(...head.slice(4, 8));
+    if(tag !== 'ftyp') return false;
+    const brand = String.fromCharCode(...head.slice(8, 12)).toLowerCase();
+    return HEIC_BRANDS.indexOf(brand) >= 0;
+  }catch(e){ return false; }
+}
+
+// ===== デコード =====
+// まずブラウザ標準に任せ（SafariはHEICをそのまま読める）、
+// 失敗したときだけ heic2any にフォールバックする。
+async function decode(file){
+  try{
+    return await createImageBitmap(file, {imageOrientation:'from-image'});
+  }catch(e){ /* 標準デコード不可 → 下へ */ }
+
+  if(await isHeic(file)){
+    let out = await heic2any({blob:file, toType:'image/png'});
+    if(Array.isArray(out)) out = out[0];      // Live Photo等は複数返る
+    return await createImageBitmap(out, {imageOrientation:'from-image'});
+  }
+
+  // 最後の砦：<img>経由（createImageBitmap非対応の古い環境）
+  return await new Promise((res, rej) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload  = () => { URL.revokeObjectURL(url); res(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('この形式は読み込めませんでした')); };
+    img.src = url;
+  });
+}
+
+// ===== エンコード =====
+async function encode(src, type, q, limit){
+  let w = src.width || src.naturalWidth;
+  let h = src.height || src.naturalHeight;
+  if(limit > 0 && Math.max(w, h) > limit){
+    const r = limit / Math.max(w, h);
+    w = Math.round(w * r); h = Math.round(h * r);
+  }
+  const cv = document.createElement('canvas');
+  cv.width = w; cv.height = h;
+  const cx = cv.getContext('2d');
+  if(type === 'image/jpeg'){                 // JPEGは透過不可 → 白地を敷く
+    cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h);
+  }
+  cx.imageSmoothingQuality = 'high';
+  cx.drawImage(src, 0, 0, w, h);
+
+  const blob = await new Promise(res => cv.toBlob(res, type, q));
+  cv.width = cv.height = 0;                  // 早めに解放
+  if(!blob) throw new Error('書き出しに失敗しました');
+  return {blob, w, h};
+}
+
+// ===== 画面 =====
+function render(){
+  const list = $('list');
+  list.innerHTML = '';
+  items.forEach(it => {
+    const el = document.createElement('div');
+    el.className = 'item' + (it.status === 'busy' ? ' busy' : it.status === 'error' ? ' err' : '');
+
+    const th = document.createElement('img');
+    th.className = 'th'; th.alt = '';
+    if(it.thumb) th.src = it.thumb;
+    el.appendChild(th);
+
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    const nm = document.createElement('div');
+    nm.className = 'nm';
+    nm.textContent = it.status === 'done' ? it.outName : it.file.name;
+    meta.appendChild(nm);
+
+    const dt = document.createElement('div');
+    dt.className = 'dt';
+    if(it.status === 'done'){
+      const diff = it.blob.size - it.file.size;
+      const pct = Math.round(Math.abs(diff) / it.file.size * 100);
+      const cls = diff < 0 ? 'down' : 'up';
+      const sign = diff < 0 ? '−' : '+';
+      dt.innerHTML = `${fmtSize(it.file.size)} → <span class="ok">${fmtSize(it.blob.size)}</span> `
+        + `<span class="${cls}">(${sign}${pct}%)</span> ・ ${it.w}×${it.h}`;
+    }else if(it.status === 'error'){
+      dt.innerHTML = `<span class="err">✕ ${it.err}</span>`;
+    }else{
+      dt.textContent = `${fmtSize(it.file.size)} ・ ${it.file.type || '形式不明'}`;
+    }
+    meta.appendChild(dt);
+    el.appendChild(meta);
+
+    if(it.status === 'busy'){
+      const st = document.createElement('span');
+      st.className = 'st'; st.textContent = '変換中…';
+      el.appendChild(st);
+    }
+    if(it.status === 'done'){
+      const dl = document.createElement('button');
+      dl.className = 'dl'; dl.textContent = '⬇ 保存';
+      dl.addEventListener('click', () => saveOne(it));
+      el.appendChild(dl);
+    }
+    const rm = document.createElement('button');
+    rm.className = 'rm'; rm.textContent = '✕'; rm.title = 'この画像を外す';
+    rm.addEventListener('click', () => removeItem(it.id));
+    el.appendChild(rm);
+
+    list.appendChild(el);
+  });
+
+  const has = items.length > 0;
+  $('opts').classList.toggle('show', has);
+  $('bar').style.display = has ? 'flex' : 'none';
+  const done = items.filter(i => i.status === 'done').length;
+  $('count').textContent = has ? `${items.length}枚 ／ 変換済み ${done}枚` : '';
+  $('btn-zip').disabled = done === 0 || working;
+  $('btn-run').disabled = working || items.length === 0;
+  $('btn-run').textContent = working ? '変換中…' : '変換する';
+}
+
+// ===== ファイル追加 =====
+function addFiles(files){
+  const arr = Array.from(files).filter(f =>
+    f.type.indexOf('image/') === 0 || /\.(heic|heif|avif|bmp)$/i.test(f.name));
+  if(arr.length === 0 && files.length > 0){
+    alert('画像ファイルが見つかりませんでした。');
+    return;
+  }
+  arr.forEach(f => items.push({
+    id: ++seq, file: f, name: f.name,
+    status: 'ready', thumb: null, blob: null, outName: '', err: '', w: 0, h: 0
+  }));
+  render();
+}
+
+function removeItem(id){
+  const i = items.findIndex(x => x.id === id);
+  if(i >= 0){
+    if(items[i].thumb) URL.revokeObjectURL(items[i].thumb);
+    items.splice(i, 1);
+  }
+  render();
+}
+
+// ===== 変換実行 =====
+async function run(){
+  if(working) return;
+  working = true; render();
+  const prog = $('prog'), bar = $('prog-i');
+  prog.classList.add('show');
+
+  const targets = items.filter(i => i.status !== 'done' || i.fmt !== fmt || i.q !== quality || i.limit !== maxEdge);
+  let n = 0;
+
+  for(const it of targets){
+    it.status = 'busy'; it.err = '';
+    render();
+    await new Promise(r => setTimeout(r, 0));   // 画面を更新させる
+
+    try{
+      const src = await decode(it.file);
+      const {blob, w, h} = await encode(src, fmt, quality, maxEdge);
+      if(src.close) src.close();
+
+      if(it.thumb) URL.revokeObjectURL(it.thumb);
+      it.thumb   = URL.createObjectURL(blob);
+      it.blob    = blob;
+      it.w = w; it.h = h;
+      it.outName = baseName(it.file.name) + '.' + EXT[fmt];
+      it.fmt = fmt; it.q = quality; it.limit = maxEdge;
+      it.status  = 'done';
+    }catch(e){
+      it.status = 'error';
+      it.err = (e && e.message) ? e.message : '変換できませんでした';
+      console.error(it.file.name, e);
+    }
+    n++;
+    bar.style.width = (n / targets.length * 100) + '%';
+    render();
+  }
+
+  setTimeout(() => { prog.classList.remove('show'); bar.style.width = '0'; }, 600);
+  working = false; render();
+}
+
+// ===== 保存 =====
+function download(blob, name){
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function saveOne(it){ download(it.blob, it.outName); }
+
+async function saveZip(){
+  const done = items.filter(i => i.status === 'done');
+  if(done.length === 0) return;
+  const btn = $('btn-zip');
+  btn.disabled = true; btn.textContent = 'ZIP作成中…';
+
+  const zip = new JSZip();
+  const used = {};
+  done.forEach(it => {
+    let nm = it.outName;
+    if(used[nm]){                                  // 同名は連番で回避
+      const b = baseName(nm), e = nm.slice(b.length);
+      nm = b + '_' + (++used[it.outName]) + e;
+    }else{ used[it.outName] = 1; }
+    zip.file(nm, it.blob);
+  });
+
+  const blob = await zip.generateAsync({type:'blob', compression:'STORE'});
+  download(blob, 'converted_' + EXT[fmt] + '.zip');
+  btn.textContent = 'ZIPでまとめて保存'; btn.disabled = false;
+}
+
+// ===== イベント =====
+const drop = $('drop');
+drop.addEventListener('click', () => $('file').click());
+$('file').addEventListener('change', e => { addFiles(e.target.files); e.target.value = ''; });
+['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => {
+  e.preventDefault(); drop.classList.add('over');
+}));
+['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => {
+  e.preventDefault(); drop.classList.remove('over');
+}));
+drop.addEventListener('drop', e => addFiles(e.dataTransfer.files));
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => e.preventDefault());
+
+$('seg-fmt').addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b || b.disabled) return;
+  fmt = b.dataset.fmt;
+  $('seg-fmt').querySelectorAll('button').forEach(x => x.classList.toggle('sel', x === b));
+  $('opt-q').style.display = fmt === 'image/png' ? 'none' : 'flex';
+  $('fmt-note').textContent = NOTE[fmt];
+});
+$('seg-size').addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b) return;
+  maxEdge = Number(b.dataset.max);
+  $('seg-size').querySelectorAll('button').forEach(x => x.classList.toggle('sel', x === b));
+});
+$('q').addEventListener('input', e => {
+  quality = Number(e.target.value) / 100;
+  $('q-val').textContent = e.target.value;
+});
+$('btn-run').addEventListener('click', run);
+$('btn-zip').addEventListener('click', saveZip);
+$('btn-clear').addEventListener('click', () => {
+  if(working) return;
+  items.forEach(i => { if(i.thumb) URL.revokeObjectURL(i.thumb); });
+  items.length = 0; render();
+});
+
+render();
+})();
+</script>
+</body>
+</html>
